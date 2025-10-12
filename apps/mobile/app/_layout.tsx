@@ -1,7 +1,10 @@
+
 import React, { useEffect } from 'react';
 import { useRouter, useSegments } from 'expo-router';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { Slot } from 'expo-router';
+import { Provider as PaperProvider } from 'react-native-paper';
+import { paperTheme } from '../theme/paperTheme';
 
 function Root() {
   const { user } = useAuth();
@@ -24,7 +27,9 @@ function Root() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <Root />
+      <PaperProvider theme={paperTheme}>
+        <Root />
+      </PaperProvider>
     </AuthProvider>
   );
 }

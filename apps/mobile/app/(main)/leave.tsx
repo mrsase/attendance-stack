@@ -1,7 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, Button, Alert, FlatList, TextInput, StyleSheet } from 'react-native';
+import { View, StyleSheet, Alert, FlatList } from 'react-native';
+import { TextInput, Button, Card, Title, Paragraph, Text } from 'react-native-paper';
 import apiClient from '../../api/client';
+import { Calendar } from 'react-native-jalali-calendars';
 
 interface LeaveRequest {
   id: string;
@@ -44,22 +46,32 @@ export default function LeaveScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Submit Leave Request</Text>
-      <TextInput style={styles.input} placeholder="Start Date (YYYY-MM-DD)" value={startDate} onChangeText={setStartDate} />
-      <TextInput style={styles.input} placeholder="End Date (YYYY-MM-DD)" value={endDate} onChangeText={setEndDate} />
-      <TextInput style={styles.input} placeholder="Reason" value={reason} onChangeText={setReason} />
-      <Button title="Submit" onPress={handleSubmit} />
+      <Title style={styles.title}>Submit Leave Request</Title>
+      <Calendar
+        onSelectDate={(date) => setStartDate(date)}
+        placeholder="Select Start Date"
+      />
+      <Calendar
+        onSelectDate={(date) => setEndDate(date)}
+        placeholder="Select End Date"
+      />
+      <TextInput style={styles.input} label="Reason" value={reason} onChangeText={setReason} />
+      <Button mode="contained" onPress={handleSubmit} style={styles.button}>
+        Submit
+      </Button>
 
-      <Text style={styles.title}>My Leave Requests</Text>
+      <Title style={styles.title}>My Leave Requests</Title>
       <FlatList
         data={leaveRequests}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <View style={styles.itemContainer}>
-            <Text style={styles.itemText}>{item.reason}</Text>
-            <Text style={styles.itemText}>{item.startDate} - {item.endDate}</Text>
-            <Text style={styles.itemText}>{item.status}</Text>
-          </View>
+          <Card style={styles.card}>
+            <Card.Content>
+              <Paragraph>{item.reason}</Paragraph>
+              <Text>{item.startDate} - {item.endDate}</Text>
+              <Text>Status: {item.status}</Text>
+            </Card.Content>
+          </Card>
         )}
       />
     </View>
@@ -78,18 +90,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   input: {
-    height: 40,
-    borderColor: 'gray',
-    borderWidth: 1,
     marginBottom: 12,
-    paddingHorizontal: 8,
   },
-  itemContainer: {
-    padding: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ccc',
+  button: {
+    marginTop: 8,
   },
-  itemText: {
-    fontSize: 16,
+  card: {
+    marginVertical: 8,
   },
 });

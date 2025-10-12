@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, Alert, FlatList, StyleSheet } from 'react-native';
+import { View, StyleSheet, Alert, FlatList } from 'react-native';
+import { Card, Title, Paragraph, Text } from 'react-native-paper';
 import apiClient from '../../api/client';
 
 interface TimesheetEntry {
@@ -27,16 +28,18 @@ export default function TimesheetScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>My Timesheet</Text>
+      <Title style={styles.title}>My Timesheet</Title>
       <FlatList
         data={timesheet}
         keyExtractor={(item) => item.date}
         renderItem={({ item }) => (
-          <View style={styles.itemContainer}>
-            <Text style={styles.itemText}>Date: {item.date}</Text>
-            <Text style={styles.itemText}>Expected: {item.expectedMinutes} minutes</Text>
-            <Text style={styles.itemText}>Actual: {item.actualMinutes} minutes</Text>
-          </View>
+          <Card style={styles.card}>
+            <Card.Content>
+              <Title>Date: {item.date}</Title>
+              <Paragraph>Expected: {item.expectedMinutes} minutes</Paragraph>
+              <Paragraph>Actual: {item.actualMinutes} minutes</Paragraph>
+            </Card.Content>
+          </Card>
         )}
       />
     </View>
@@ -53,12 +56,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 20,
   },
-  itemContainer: {
-    padding: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ccc',
-  },
-  itemText: {
-    fontSize: 16,
+  card: {
+    marginVertical: 8,
   },
 });

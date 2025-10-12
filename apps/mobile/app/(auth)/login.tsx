@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
-import { View, Text, TextInput, Button, Alert, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Alert } from 'react-native';
+import { TextInput, Button, ActivityIndicator, Text } from 'react-native-paper';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function LoginScreen() {
@@ -24,7 +25,7 @@ export default function LoginScreen() {
       <Text style={styles.title}>Login</Text>
       <TextInput
         style={styles.input}
-        placeholder="Email"
+        label="Email"
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -32,15 +33,17 @@ export default function LoginScreen() {
       />
       <TextInput
         style={styles.input}
-        placeholder="Password"
+        label="Password"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
       />
       {loading ? (
-        <ActivityIndicator size="large" color="#0000ff" />
+        <ActivityIndicator animating={true} />
       ) : (
-        <Button title="Login" onPress={handleLogin} />
+        <Button mode="contained" onPress={handleLogin} style={styles.button}>
+          Login
+        </Button>
       )}
     </View>
   );
@@ -59,10 +62,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   input: {
-    height: 40,
-    borderColor: 'gray',
-    borderWidth: 1,
     marginBottom: 12,
-    paddingHorizontal: 8,
+  },
+  button: {
+    marginTop: 8,
   },
 });
