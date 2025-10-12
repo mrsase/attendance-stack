@@ -15,18 +15,64 @@ export function parseISOYMD(iso: string): [number, number, number] {
 }
 
 // --- TZ helpers ---
-// Iran (Asia/Tehran) is fixed UTC+03:30 since 2022 (no DST). We'll add generic TZ later.
-function tehranOffsetMinutes() {
-  return 3 * 60 + 30; // +03:30
+
+const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function addDaysISO(dayISO: string, delta: number) {
+  const [y, m, d] = parseISOYMD(dayISO);
+  const dt = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  return dt.toISOString().slice(0, 10);
+}
+
+function timezoneOffsetMinutes(instant: Date, timeZone: string) {
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const parts = fmt.formatToParts(instant);
+  const data: Record<string, string> = {};
+  for (const { type, value } of parts) {
+    if (type !== 'literal') data[type] = value;
+  }
+  const year = Number.parseInt(data.year ?? `${instant.getUTCFullYear()}`, 10);
+  const month = Number.parseInt(data.month ?? `${instant.getUTCMonth() + 1}`, 10);
+  const day = Number.parseInt(data.day ?? `${instant.getUTCDate()}`, 10);
+  const hour = Number.parseInt(data.hour ?? `${instant.getUTCHours()}`, 10);
+  const minute = Number.parseInt(data.minute ?? `${instant.getUTCMinutes()}`, 10);
+  const second = Number.parseInt(data.second ?? `${instant.getUTCSeconds()}`, 10);
+
+  const asUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  return Math.round((asUtc - instant.getTime()) / 60000);
 }
 
 export function dayUtcRangeForTzDay(dayISO: string, tz: string) {
   const [y, m, d] = parseISOYMD(dayISO);
-  const base = Date.UTC(y, m - 1, d, 0, 0, 0, 0);
-  const offsetMin = tz === 'Asia/Tehran' ? tehranOffsetMinutes() : 0; // TODO: generalize TZ later
-  const startUtcMs = base - offsetMin * 60 * 1000;
-  const endUtcMs = startUtcMs + 24 * 60 * 60 * 1000;
-  return { startUtc: new Date(startUtcMs), endUtc: new Date(endUtcMs) };
+  const guess = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+  const offset = timezoneOffsetMinutes(guess, tz);
+  const startUtc = new Date(guess.getTime() - offset * 60 * 1000);
+  const next = addDaysISO(dayISO, 1);
+  const [ny, nm, nd] = parseISOYMD(next);
+  const nextGuess = new Date(Date.UTC(ny, nm - 1, nd, 0, 0, 0, 0));
+  const nextOffset = timezoneOffsetMinutes(nextGuess, tz);
+  const endUtc = new Date(nextGuess.getTime() - nextOffset * 60 * 1000);
+  return { startUtc, endUtc };
+}
+
+function weekdayInTimezone(dayISO: string, tz: string) {
+  const { startUtc } = dayUtcRangeForTzDay(dayISO, tz);
+  const label = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    weekday: 'short',
+  }).format(startUtc);
+  const idx = WEEKDAY_LABELS.indexOf(label);
+  return idx >= 0 ? idx : 0;
 }
 
 export function clipIntervalToDay(
@@ -47,8 +93,6 @@ export function minutesBetween(a: Date, b: Date): number {
 
 // --- Calendar / expected minutes ---
 
-const WEEKDAY = [0, 1, 2, 3, 4, 5, 6]; // Sun..Sat
-
 async function getEffectiveCalendarForDay(userId: string, orgId: string, dayISO: string) {
   const defaultTz = 'Asia/Tehran';
 
@@ -59,7 +103,7 @@ async function getEffectiveCalendarForDay(userId: string, orgId: string, dayISO:
   });
   const tz = anyCal?.timezone ?? defaultTz;
 
-  const { startUtc, endUtc } = dayUtcRangeForTzDay(dayISO, tz);
+  const { startUtc: dayStartUtc, endUtc: dayEndUtc } = dayUtcRangeForTzDay(dayISO, tz);
 
   const assignment = await prisma.calendarAssignment.findFirst({
     where: {
@@ -68,8 +112,8 @@ async function getEffectiveCalendarForDay(userId: string, orgId: string, dayISO:
         { effectiveFrom: null, effectiveTo: null },
         {
           AND: [
-            { effectiveFrom: { lte: endUtc } },
-            { OR: [{ effectiveTo: null }, { effectiveTo: { gt: startUtc } }] },
+            { effectiveFrom: { lte: dayEndUtc } },
+            { OR: [{ effectiveTo: null }, { effectiveTo: { gt: dayStartUtc } }] },
           ],
         },
       ],
@@ -101,28 +145,21 @@ async function getEffectiveCalendarForDay(userId: string, orgId: string, dayISO:
   const timezone = cal?.timezone ?? tz;
   const rules = cal?.rules ?? [];
 
-  // Determine weekday in that TZ (we handle Tehran correctly; others TODO)
-  const dayStartLocal = new Date(
-    dayUtcRangeForTzDay(dayISO, timezone).startUtc.getTime() + tehranOffsetMinutes() * 60000
-  );
-  const weekday = dayStartLocal.getUTCDay();
+  const weekday = weekdayInTimezone(dayISO, timezone);
+  const { startUtc, endUtc } = dayUtcRangeForTzDay(dayISO, timezone);
   const rule = rules.find((r) => r.weekday === weekday) ?? null;
 
-  return { timezone, rule };
+  return { timezone, rule, dayStartUtc: startUtc, dayEndUtc: endUtc };
 }
 
-
-async function getOrgHolidayOnDay(orgId: string, dayISO: string, tz: string) {
-  const { startUtc, endUtc } = dayUtcRangeForTzDay(dayISO, tz);
+async function getOrgHolidayOnDay(orgId: string, startUtc: Date, endUtc: Date) {
   // Holidays are stored as UTC midnight of the local day; so they should fall within [startUtc, endUtc)
   const h = await prisma.holiday.findFirst({
     where: { orgId, date: { gte: startUtc, lt: endUtc } },
   });
   return h ?? null;
 }
-
-async function getUserLeavesOverlappingDay(userId: string, dayISO: string, tz: string) {
-  const { startUtc, endUtc } = dayUtcRangeForTzDay(dayISO, tz);
+async function getUserLeavesOverlappingDay(userId: string, startUtc: Date, endUtc: Date) {
   return prisma.leaveRequest.findMany({
     where: {
       userId,
@@ -138,24 +175,29 @@ async function getUserLeavesOverlappingDay(userId: string, dayISO: string, tz: s
 // Compute expected working minutes for that day:
 // - If rule is off or it's a holiday → 0
 // - Otherwise end-start minus any overlaps with approved leave windows
-async function expectedMinutesForDay(userId: string, orgId: string, dayISO: string) {
-  const { timezone, rule } = await getEffectiveCalendarForDay(userId, orgId, dayISO);
+type DayContext = Awaited<ReturnType<typeof getEffectiveCalendarForDay>>;
+
+async function expectedMinutesForDay(
+  userId: string,
+  orgId: string,
+  dayISO: string,
+  context?: DayContext
+) {
+  const ctx = context ?? (await getEffectiveCalendarForDay(userId, orgId, dayISO));
+  const { rule, dayStartUtc, dayEndUtc } = ctx;
   if (!rule || rule.isOff) return 0;
 
-  const holiday = await getOrgHolidayOnDay(orgId, dayISO, timezone);
+  const holiday = await getOrgHolidayOnDay(orgId, dayStartUtc, dayEndUtc);
   if (holiday) return 0;
 
   const base = Math.max(0, (rule.endMin ?? 0) - (rule.startMin ?? 0));
   if (base <= 0) return 0;
 
-  // Leave overlap
-  const leaves = await getUserLeavesOverlappingDay(userId, dayISO, timezone);
+  const leaves = await getUserLeavesOverlappingDay(userId, dayStartUtc, dayEndUtc);
   if (!leaves.length) return base;
 
-  const { startUtc, endUtc } = dayUtcRangeForTzDay(dayISO, timezone);
-  // Map the local work window to UTC within that day
-  const workStartUtc = new Date(startUtc.getTime() + (rule.startMin ?? 0) * 60000);
-  const workEndUtc = new Date(startUtc.getTime() + (rule.endMin ?? 0) * 60000);
+  const workStartUtc = new Date(dayStartUtc.getTime() + (rule.startMin ?? 0) * 60000);
+  const workEndUtc = new Date(dayStartUtc.getTime() + (rule.endMin ?? 0) * 60000);
 
   let deducted = 0;
   for (const lv of leaves) {
@@ -209,25 +251,62 @@ export function pairEventsToSessions(
   return { sessions: out, open: openIn != null };
 }
 
-export async function actualMinutesForDay(userId: string, orgId: string, dayISO: string) {
-  const { timezone } = await getEffectiveCalendarForDay(userId, orgId, dayISO);
-  const { startUtc, endUtc } = dayUtcRangeForTzDay(dayISO, timezone);
+export async function actualMinutesForDay(
+  userId: string,
+  orgId: string,
+  dayISO: string,
+  context?: DayContext
+) {
+  const ctx = context ?? (await getEffectiveCalendarForDay(userId, orgId, dayISO));
+  const { dayStartUtc, dayEndUtc } = ctx;
 
   const events = await prisma.attendanceEvent.findMany({
-    where: { userId, at: { gte: startUtc, lt: endUtc } },
+    where: { userId, at: { gte: dayStartUtc, lt: dayEndUtc } },
     select: { type: true, at: true },
     orderBy: { at: 'asc' },
   });
 
-  const { sessions } = pairEventsToSessions(events as any, startUtc, endUtc);
+  let firstIn: Date | null = null;
+  let lastOut: Date | null = null;
+  for (const e of events) {
+    if (e.type === 'CLOCK_IN' && !firstIn) {
+      firstIn = e.at;
+    }
+    if (e.type === 'CLOCK_OUT') {
+      lastOut = e.at;
+    }
+  }
+
+  const { sessions } = pairEventsToSessions(events as any, dayStartUtc, dayEndUtc);
   let total = 0;
   for (const s of sessions) total += minutesBetween(s.start, s.end);
-  return { minutes: total, sessions };
+  return { minutes: total, sessions, firstIn, lastOut };
 }
 
 export async function dailyTimesheet(userId: string, orgId: string, dayISO: string) {
-  const expected = await expectedMinutesForDay(userId, orgId, dayISO);
-  const actual = await actualMinutesForDay(userId, orgId, dayISO);
+  const context = await getEffectiveCalendarForDay(userId, orgId, dayISO);
+  const expected = await expectedMinutesForDay(userId, orgId, dayISO, context);
+  const actual = await actualMinutesForDay(userId, orgId, dayISO, context);
+
+  let lateMinutes = 0;
+  let overtimeMinutes = 0;
+
+  const rule = context.rule;
+  if (rule && !rule.isOff) {
+    const expectedStartUtc = new Date(context.dayStartUtc.getTime() + (rule.startMin ?? 0) * 60000);
+    const expectedEndUtc = new Date(context.dayStartUtc.getTime() + (rule.endMin ?? 0) * 60000);
+
+    if (actual.firstIn && actual.firstIn > expectedStartUtc) {
+      lateMinutes = minutesBetween(expectedStartUtc, actual.firstIn);
+    }
+
+    if (actual.lastOut && actual.lastOut > expectedEndUtc) {
+      overtimeMinutes = minutesBetween(expectedEndUtc, actual.lastOut);
+    } else {
+      overtimeMinutes = Math.max(0, actual.minutes - expected);
+    }
+  }
+
   return {
     day: dayISO,
     expectedMinutes: expected,
@@ -237,5 +316,9 @@ export async function dailyTimesheet(userId: string, orgId: string, dayISO: stri
       end: s.end.toISOString(),
     })),
     deltaMinutes: actual.minutes - expected,
+    lateMinutes,
+    overtimeMinutes,
+    firstClockIn: actual.firstIn ? actual.firstIn.toISOString() : null,
+    lastClockOut: actual.lastOut ? actual.lastOut.toISOString() : null,
   };
 }

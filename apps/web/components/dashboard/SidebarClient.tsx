@@ -8,7 +8,12 @@ import type { Route } from 'next';
 export type NavItem = { href: Route; label: string; icon?: string };
 export type NavGroup = { title: string; items: NavItem[] };
 
-export default function SidebarClient({ groups }: { groups: NavGroup[] }) {
+interface Props {
+  groups: NavGroup[];
+  onNavigate?: () => void;
+}
+
+export default function SidebarClient({ groups, onNavigate }: Props) {
   const pathname = usePathname();
 
   return (
@@ -31,6 +36,7 @@ export default function SidebarClient({ groups }: { groups: NavGroup[] }) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      onClick={onNavigate}
                       className={clsx(
                         'flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm',
                         active

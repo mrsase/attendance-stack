@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@repo/db';
 import { requireUser } from '@/lib/session';
 import { hasAnyRole, ROLE } from '@/lib/rbac';
@@ -9,14 +9,15 @@ const Body = z.object({
   note: z.string().max(500).optional(),
 });
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await context.params;
     const user = await requireUser();
     const parsed = Body.safeParse(await req.json().catch(() => ({})));
     if (!parsed.success) return NextResponse.json({ error: 'invalid_payload' }, { status: 400 });
 
     const corr = await prisma.attendanceCorrection.findUnique({
-      where: { id: params.id },
+      where: { id },
       select: {
         id: true, orgId: true, status: true, departmentId: true, action: true,
         targetEventId: true, proposedType: true, proposedAt: true, userId: true,

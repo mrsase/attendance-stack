@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@repo/db';
 import { z } from 'zod';
 import { requireUser } from '@/lib/session';
+import { getLeaveBalance } from '@/lib/leave';
 
 const Body = z.object({
   type: z.enum(['HOURLY', 'DAILY']),
@@ -23,6 +24,20 @@ export async function POST(req: Request) {
 
     if (!(startAt instanceof Date) || isNaN(startAt.getTime()) || !(endAt instanceof Date) || isNaN(endAt.getTime()) || startAt >= endAt) {
       return NextResponse.json({ error: 'invalid_range' }, { status: 400 });
+    }
+
+    if (startAt.getUTCFullYear() !== endAt.getUTCFullYear()) {
+      return NextResponse.json({ error: 'cross_year_not_supported' }, { status: 400 });
+    }
+
+    const requestedMinutes = Math.round((endAt.getTime() - startAt.getTime()) / 60000);
+    if (requestedMinutes <= 0) {
+      return NextResponse.json({ error: 'invalid_range' }, { status: 400 });
+    }
+
+    const balance = await getLeaveBalance(user.id, startAt.getUTCFullYear());
+    if (requestedMinutes > balance.remainingMinutes) {
+      return NextResponse.json({ error: 'insufficient_balance', remainingMinutes: balance.remainingMinutes }, { status: 400 });
     }
 
     const created = await prisma.leaveRequest.create({
@@ -48,7 +63,7 @@ export async function POST(req: Request) {
 });
 
 
-    return NextResponse.json({ ok: true, id: created.id });
+    return NextResponse.json({ ok: true, id: created.id, remainingMinutes: balance.remainingMinutes - requestedMinutes });
   } catch (e: any) {
     if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     console.error(e);

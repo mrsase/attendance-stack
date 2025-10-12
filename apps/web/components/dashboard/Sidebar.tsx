@@ -7,7 +7,7 @@ import type { UserWithRoles } from '@/lib/rbac';
 import SidebarClient, { NavGroup } from './SidebarClient';
 import type { Route } from 'next';
 
-export default function Sidebar({ me }: { me: UserWithRoles }) {
+export function buildNavGroups(me: UserWithRoles): NavGroup[] {
   const isOrgAdmin = hasAnyRole(me, [ROLE.HR_MANAGER, ROLE.IT_MANAGER, ROLE.SUPER_ADMIN]);
   const canTeam =
     !!me.departmentId &&
@@ -50,11 +50,16 @@ export default function Sidebar({ me }: { me: UserWithRoles }) {
               { href: '/admin/timesheets' as Route,             label: 'Company timesheets',    icon: '🏢' },
               { href: '/admin/calendars' as Route,              label: 'Calendars',             icon: '📆' },
               { href: '/admin/sites' as Route,                  label: 'Sites',                 icon: '📍' },
+              { href: '/admin/employees' as Route,              label: 'Employees',            icon: '🧑‍💼' },
+              { href: '/admin/reports' as Route,                label: 'Reports',              icon: '📈' },
             ],
           } as NavGroup,
         ]
       : []),
   ];
+  return groups;
+}
 
-  return <SidebarClient groups={groups} />;
+export default function Sidebar({ me }: { me: UserWithRoles }) {
+  return <SidebarClient groups={buildNavGroups(me)} />;
 }

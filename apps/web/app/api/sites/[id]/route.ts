@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@repo/db';
 import { z } from 'zod';
 import { requireUser } from '@/lib/session';
@@ -21,12 +21,13 @@ function parseWifiList(s?: string) {
   return arr;
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await context.params;
     const user = await requireUser();
     requireAnyRole(user, [ROLE.SUPER_ADMIN, ROLE.IT_MANAGER, ROLE.HR_MANAGER]);
 
-    const site = await prisma.workSite.findUnique({ where: { id: params.id } });
+    const site = await prisma.workSite.findUnique({ where: { id } });
     if (!site || site.orgId !== user.orgId) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
     const payload = await req.json().catch(() => ({}));
@@ -42,7 +43,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (wifiParsed !== undefined) data.wifiSSIDs = wifiParsed;
 
     await prisma.workSite.update({
-      where: { id: params.id },
+      where: { id },
       data,
     });
 
@@ -55,15 +56,16 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await context.params;
     const user = await requireUser();
     requireAnyRole(user, [ROLE.SUPER_ADMIN, ROLE.IT_MANAGER, ROLE.HR_MANAGER]);
 
-    const site = await prisma.workSite.findUnique({ where: { id: params.id } });
+    const site = await prisma.workSite.findUnique({ where: { id } });
     if (!site || site.orgId !== user.orgId) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-    await prisma.workSite.delete({ where: { id: params.id } });
+    await prisma.workSite.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });

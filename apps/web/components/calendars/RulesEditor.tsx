@@ -16,11 +16,15 @@ export default function RulesEditor({ initial }: { initial: Rule[] }) {
   const [rows, setRows] = useState(() =>
     Array.from({ length: 7 }).map((_, i) => {
       const found = initial.find((r) => r.weekday === i);
+      if (i === 4 || i === 5) {
+        return { weekday: i, isOff: true, startMin: null, endMin: null };
+      }
       return found ?? { weekday: i, isOff: true, startMin: null, endMin: null };
     })
   );
 
   function toggle(i: number) {
+    if (i === 4 || i === 5) return;
     setRows((prev) =>
       prev.map((r, idx) =>
         idx === i ? { ...r, isOff: !r.isOff } : r
@@ -72,7 +76,12 @@ export default function RulesEditor({ initial }: { initial: Rule[] }) {
                   <td className="px-3 py-2">{WEEKDAY[i]} ({i})</td>
                   <td className="px-3 py-2">
                     <label className="inline-flex items-center gap-2 text-xs">
-                      <input type="checkbox" checked={!isOff} onChange={() => toggle(i)} />
+                      <input
+                        type="checkbox"
+                        checked={!isOff}
+                        onChange={() => toggle(i)}
+                        disabled={i === 4 || i === 5}
+                      />
                       {isOff ? 'Off' : 'Working'}
                     </label>
                   </td>

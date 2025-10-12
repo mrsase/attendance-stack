@@ -1,9 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@repo/db';
 import { z } from 'zod';
 import { requireUser } from '@/lib/session';
 import { requireAnyRole, ROLE } from '@/lib/rbac';
 import { hhmmToMinutes } from '@/lib/time';
+
+function ensureThuFriClosed(days: number[]) {
+  const set = new Set(days);
+  set.add(4);
+  set.add(5);
+  return Array.from(set).sort((a, b) => a - b);
+}
 
 const UpdateBody = z.object({
   name: z.string().min(2).max(80),
@@ -19,8 +26,9 @@ const UpdateBody = z.object({
   ).length(7),
 });
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await context.params;
     const user = await requireUser();
     requireAnyRole(user, [ROLE.SUPER_ADMIN, ROLE.IT_MANAGER, ROLE.HR_MANAGER]);
 
@@ -29,19 +37,25 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     if (!parsed.success) return NextResponse.json({ error: 'invalid_payload' }, { status: 400 });
 
     // Ensure calendar is in org
-    const cal = await prisma.workCalendar.findUnique({ where: { id: params.id } });
+    const cal = await prisma.workCalendar.findUnique({ where: { id } });
     if (!cal || cal.orgId !== user.orgId) return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
     const { name, timezone, weekendDays, rules } = parsed.data;
+    const enforcedWeekendDays = ensureThuFriClosed(weekendDays);
+    const normalizedRules = rules.map((r) =>
+      r.weekday === 4 || r.weekday === 5
+        ? { ...r, isOff: true, start: null, end: null }
+        : r
+    );
 
     // Update calendar fields
     await prisma.workCalendar.update({
-      where: { id: params.id },
-      data: { name, timezone, weekendDays },
+      where: { id },
+      data: { name, timezone, weekendDays: enforcedWeekendDays },
     });
 
     // Upsert 7 weekday rules
-    for (const r of rules) {
+    for (const r of normalizedRules) {
       const startMin = r.isOff ? null : hhmmToMinutes(r.start ?? '') ;
       const endMin = r.isOff ? null : hhmmToMinutes(r.end ?? '') ;
       if (!r.isOff) {
@@ -50,9 +64,9 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
         }
       }
       await prisma.calendarRule.upsert({
-        where: { calendarId_weekday: { calendarId: params.id, weekday: r.weekday } },
+        where: { calendarId_weekday: { calendarId: id, weekday: r.weekday } },
         update: { isOff: r.isOff, startMin, endMin },
-        create: { calendarId: params.id, weekday: r.weekday, isOff: r.isOff, startMin, endMin },
+        create: { calendarId: id, weekday: r.weekday, isOff: r.isOff, startMin, endMin },
       });
     }
 
@@ -65,13 +79,14 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
   try {
+    const { id } = await context.params;
     const user = await requireUser();
     requireAnyRole(user, [ROLE.SUPER_ADMIN, ROLE.IT_MANAGER, ROLE.HR_MANAGER]);
 
     const cal = await prisma.workCalendar.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: { _count: { select: { assignments: true } } },
     });
     if (!cal || cal.orgId !== user.orgId) return NextResponse.json({ error: 'not_found' }, { status: 404 });
@@ -80,7 +95,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
       return NextResponse.json({ error: 'in_use' }, { status: 409 });
     }
 
-    await prisma.workCalendar.delete({ where: { id: params.id } });
+    await prisma.workCalendar.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });

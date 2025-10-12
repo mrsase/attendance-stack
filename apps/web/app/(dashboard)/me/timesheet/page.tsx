@@ -8,6 +8,8 @@ type Row = {
   actualMinutes: number;
   deltaMinutes: number;
   sessions: { start: string; end: string }[];
+  lateMinutes?: number;
+  overtimeMinutes?: number;
 };
 
 function pad(n: number) { return String(n).padStart(2, '0'); }
@@ -51,9 +53,11 @@ export default function Page() {
   useEffect(() => { load(); }, []); // initial
 
   const totals = useMemo(() => {
-    const e = rows.reduce((a, r) => a + r.expectedMinutes, 0);
-    const a = rows.reduce((a, r) => a + r.actualMinutes, 0);
-    return { expected: e, actual: a, delta: a - e };
+    const expected = rows.reduce((acc, r) => acc + r.expectedMinutes, 0);
+    const actual = rows.reduce((acc, r) => acc + r.actualMinutes, 0);
+    const late = rows.reduce((acc, r) => acc + (r.lateMinutes ?? 0), 0);
+    const overtime = rows.reduce((acc, r) => acc + (r.overtimeMinutes ?? 0), 0);
+    return { expected, actual, delta: actual - expected, late, overtime };
   }, [rows]);
 
   return (
@@ -74,10 +78,20 @@ export default function Page() {
           {loading ? 'Loading…' : 'Refresh'}
         </button>
 
-        <div className="ml-auto rounded-xl border px-3 py-2 text-sm">
-          <span className="mr-3">Expected: <b>{minsToHMM(totals.expected)}</b></span>
-          <span className="mr-3">Actual: <b>{minsToHMM(totals.actual)}</b></span>
-          <span>Delta: <b className={totals.delta >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{minsToHMM(totals.delta)}</b></span>
+        <div className="ml-auto flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm">
+          <span>Expected: <b>{minsToHMM(totals.expected)}</b></span>
+          <span>Actual: <b>{minsToHMM(totals.actual)}</b></span>
+          <span>
+            Delta:{' '}
+            <b className={totals.delta >= 0 ? 'text-emerald-700' : 'text-rose-700'}>
+              {minsToHMM(totals.delta)}
+            </b>
+          </span>
+          <span>Late: <b className={totals.late > 0 ? 'text-rose-600' : ''}>{minsToHMM(totals.late)}</b></span>
+          <span>
+            Overtime:{' '}
+            <b className={totals.overtime > 0 ? 'text-emerald-700' : ''}>{minsToHMM(totals.overtime)}</b>
+          </span>
         </div>
       </div>
 
@@ -89,6 +103,8 @@ export default function Page() {
               <th className="px-3 py-2">Expected</th>
               <th className="px-3 py-2">Actual</th>
               <th className="px-3 py-2">Delta</th>
+              <th className="px-3 py-2">Late</th>
+              <th className="px-3 py-2">Overtime</th>
               <th className="px-3 py-2">Sessions</th>
             </tr>
           </thead>
@@ -103,6 +119,8 @@ export default function Page() {
                     {minsToHMM(r.deltaMinutes)}
                   </span>
                 </td>
+                <td className="px-3 py-2 text-rose-600">{minsToHMM(r.lateMinutes ?? 0)}</td>
+                <td className="px-3 py-2 text-emerald-700">{minsToHMM(r.overtimeMinutes ?? 0)}</td>
                 <td className="px-3 py-2">
                   {r.sessions.length ? (
                     <ul className="list-inside list-disc">

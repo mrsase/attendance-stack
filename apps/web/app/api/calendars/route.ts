@@ -4,10 +4,17 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/session';
 import { requireAnyRole, ROLE } from '@/lib/rbac';
 
+function ensureThuFriClosed(days: number[]) {
+  const set = new Set(days);
+  set.add(4);
+  set.add(5);
+  return Array.from(set).sort((a, b) => a - b);
+}
+
 const CreateBody = z.object({
   name: z.string().min(2).max(80),
   timezone: z.string().default('Asia/Tehran'),
-  weekendDays: z.array(z.number().int().min(0).max(6)).default([5]), // Friday by default
+  weekendDays: z.array(z.number().int().min(0).max(6)).default([4, 5]),
   template: z.enum(['IR_DEFAULT', 'EMPTY']).default('IR_DEFAULT'),
 });
 
@@ -44,13 +51,14 @@ export async function POST(req: Request) {
     if (!parsed.success) return NextResponse.json({ error: 'invalid_payload' }, { status: 400 });
 
     const { name, timezone, weekendDays, template } = parsed.data;
+    const weekend = ensureThuFriClosed(weekendDays);
 
     const created = await prisma.workCalendar.create({
       data: {
         orgId: user.orgId,
         name,
         timezone,
-        weekendDays,
+        weekendDays: weekend,
         rules: {
           create: template === 'IR_DEFAULT'
             ? [
@@ -58,8 +66,8 @@ export async function POST(req: Request) {
                 { weekday: 1, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Mon
                 { weekday: 2, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Tue
                 { weekday: 3, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Wed
-                { weekday: 4, startMin: 9 * 60, endMin: 13 * 60, isOff: false }, // Thu (short)
-                { weekday: 5, isOff: true }, // Fri
+                { weekday: 4, isOff: true }, // Thu closed
+                { weekday: 5, isOff: true }, // Fri closed
                 { weekday: 6, isOff: true }, // Sat (adjust if needed)
               ]
             : // EMPTY template: mark all off; you’ll edit later

@@ -13,6 +13,13 @@ type Leave = {
   decisionNote?: string | null;
 };
 
+type LeaveBalance = {
+  allowanceMinutes: number;
+  carryOverMinutes: number;
+  usedMinutes: number;
+  remainingMinutes: number;
+};
+
 export default function Page() {
   const [type, setType] = useState<'HOURLY'|'DAILY'>('DAILY');
   const [startISO, setStartISO] = useState('');
@@ -24,6 +31,7 @@ export default function Page() {
 
   const [rows, setRows] = useState<Leave[]>([]);
   const [loading, setLoading] = useState(true);
+  const [balance, setBalance] = useState<LeaveBalance | null>(null);
 
   async function load() {
     setLoading(true);
@@ -31,6 +39,7 @@ export default function Page() {
     if (res.ok) {
       const j = await res.json();
       setRows(j.requests as Leave[]);
+      setBalance(j.balance ?? null);
     }
     setLoading(false);
   }
@@ -53,12 +62,23 @@ export default function Page() {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
+        if (j.error === 'insufficient_balance') {
+          throw new Error(`Insufficient balance. Remaining ${minsToLabel(j.remainingMinutes ?? 0)}.`);
+        }
         throw new Error(j.error || 'submit_failed');
       }
+      const j = await res.json().catch(() => ({}));
       setOk('Submitted');
       setStartISO('');
       setEndISO('');
       setReason('');
+      if (typeof j.remainingMinutes === 'number') {
+        setBalance((prev) =>
+          prev
+            ? { ...prev, remainingMinutes: j.remainingMinutes, usedMinutes: (prev.allowanceMinutes + prev.carryOverMinutes) - j.remainingMinutes }
+            : prev
+        );
+      }
       await load();
     } catch (e: any) {
       setErr(e?.message || 'Submit failed');
@@ -67,10 +87,41 @@ export default function Page() {
     }
   }
 
+  function minsToLabel(mins: number) {
+    const sign = mins < 0 ? '-' : '';
+    const m = Math.abs(mins);
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    return `${sign}${String(h).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+  }
+
   return (
     <>
       <h1 className="text-xl font-semibold">Request leave</h1>
       <p className="mt-1 text-sm text-gray-600">Submit hourly or daily leave for approval.</p>
+
+      {balance && (
+        <div className="mt-4 grid gap-3 rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Allowance</p>
+            <p className="text-sm font-semibold text-slate-900">{minsToLabel(balance.allowanceMinutes)}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Carry over</p>
+            <p className="text-sm font-semibold text-slate-900">{minsToLabel(balance.carryOverMinutes)}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Used</p>
+            <p className="text-sm font-semibold text-rose-600">{minsToLabel(balance.usedMinutes)}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-500">Remaining</p>
+            <p className={`text-sm font-semibold ${balance.remainingMinutes > 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {minsToLabel(balance.remainingMinutes)}
+            </p>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>

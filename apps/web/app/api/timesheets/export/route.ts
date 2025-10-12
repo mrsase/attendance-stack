@@ -4,6 +4,7 @@ import { hasAnyRole, ROLE } from '@/lib/rbac';
 import { parseISOYMD, dailyTimesheet } from '@/lib/timesheet';
 import { prisma } from '@repo/db';
 import { toCSV } from '@/lib/csv';
+import { getLeaveBalanceForUsers } from '@/lib/leave';
 
 export async function GET(req: Request) {
   const me = await requireUser();
@@ -60,16 +61,37 @@ export async function GET(req: Request) {
   );
 
   const rows: (string | number)[][] = [
-    ['User', 'Email', 'Department', 'Day', 'Expected(min)', 'Actual(min)', 'Delta(min)'],
+    [
+      'User',
+      'Email',
+      'Department',
+      'Day',
+      'Expected(min)',
+      'Actual(min)',
+      'Delta(min)',
+      'Late(min)',
+      'Overtime(min)',
+      'Leave Remaining(min)',
+    ],
   ];
 
+  const leaveBalances = await getLeaveBalanceForUsers(
+    users.map((u) => u.id),
+    fy
+  );
+
   for (const u of users) {
-    let expected = 0, actual = 0;
+    let expected = 0;
+    let actual = 0;
+    let lateTotal = 0;
+    let overtimeTotal = 0;
     for (const iso of dayIsos) {
       // eslint-disable-next-line no-await-in-loop
       const r = await dailyTimesheet(u.id, me.orgId, iso);
       expected += r.expectedMinutes;
       actual += r.actualMinutes;
+      lateTotal += r.lateMinutes ?? 0;
+      overtimeTotal += r.overtimeMinutes ?? 0;
       rows.push([
         u.name ?? u.email ?? u.id.slice(0,8),
         u.email ?? '',
@@ -78,9 +100,13 @@ export async function GET(req: Request) {
         r.expectedMinutes,
         r.actualMinutes,
         r.deltaMinutes,
+        r.lateMinutes ?? 0,
+        r.overtimeMinutes ?? 0,
+        '',
       ]);
     }
     // summary row per user
+    const leave = leaveBalances.get(u.id);
     rows.push([
       u.name ?? u.email ?? u.id.slice(0,8),
       u.email ?? '',
@@ -89,6 +115,9 @@ export async function GET(req: Request) {
       expected,
       actual,
       actual - expected,
+      lateTotal,
+      overtimeTotal,
+      leave ? leave.remainingMinutes : '',
     ]);
   }
 

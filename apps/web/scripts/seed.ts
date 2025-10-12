@@ -28,6 +28,7 @@ type SeedUser = {
     departmentName?: string;
   }>;
   departmentName?: string;
+  annualLeaveAllowanceMinutes?: number;
 };
 
 async function upsertDepartment(orgId: string, name: string) {
@@ -41,6 +42,7 @@ async function upsertUser(orgId: string, u: SeedUser) {
   const passwordHash = await hashPassword('ChangeMe!123');
 
   const dept = u.departmentName ? await upsertDepartment(orgId, u.departmentName) : null;
+  const allowance = u.annualLeaveAllowanceMinutes ?? 12480; // 26 days * 8h
 
   const user = existing
     ? await prisma.user.update({
@@ -50,6 +52,7 @@ async function upsertUser(orgId: string, u: SeedUser) {
           name: u.name,
           departmentId: dept?.id ?? null,
           isActive: true,
+          annualLeaveAllowanceMinutes: allowance,
           ...(existing.passwordHash ? {} : { passwordHash }),
         },
       })
@@ -61,6 +64,7 @@ async function upsertUser(orgId: string, u: SeedUser) {
           passwordHash,
           isActive: true,
           departmentId: dept?.id ?? null,
+          annualLeaveAllowanceMinutes: allowance,
         },
       });
 
@@ -147,36 +151,42 @@ async function main() {
       name: 'IT Manager',
       email: 'it.manager@example.com',
       roles: [{ role: 'SUPER_ADMIN' }, { role: 'IT_MANAGER' }],
+      annualLeaveAllowanceMinutes: 12480,
     },
     {
       name: 'HR Manager',
       email: 'hr.manager@example.com',
       departmentName: 'HR',
       roles: [{ role: 'HR_MANAGER' }],
+      annualLeaveAllowanceMinutes: 12480,
     },
     {
       name: 'Ops Director',
       email: 'ops.director@example.com',
       departmentName: 'Operations',
       roles: [{ role: 'DIRECTOR', departmentName: 'Operations' }],
+      annualLeaveAllowanceMinutes: 12480,
     },
     {
       name: 'Ops Manager',
       email: 'ops.manager@example.com',
       departmentName: 'Operations',
       roles: [{ role: 'MANAGER', departmentName: 'Operations' }],
+      annualLeaveAllowanceMinutes: 12480,
     },
     {
       name: 'Alice Employee',
       email: 'alice.employee@example.com',
       departmentName: 'Operations',
       roles: [{ role: 'EMPLOYEE', departmentName: 'Operations' }],
+      annualLeaveAllowanceMinutes: 12480,
     },
     {
       name: 'Bob Engineer',
       email: 'bob.engineer@example.com',
       departmentName: 'Engineering',
       roles: [{ role: 'EMPLOYEE', departmentName: 'Engineering' }],
+      annualLeaveAllowanceMinutes: 12480,
     },
   ];
 

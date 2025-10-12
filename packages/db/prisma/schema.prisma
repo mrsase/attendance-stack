@@ -100,6 +100,11 @@ model User {
   departmentId  String?
   department    Department?      @relation(fields: [departmentId], references: [id])
 
+  /// Annual leave allowance (minutes) configured per employment contract
+  annualLeaveAllowanceMinutes Int @default(12480)
+  /// Carry-over leave from previous period in minutes
+  carryOverLeaveMinutes       Int @default(0)
+
   roles         RoleAssignment[]
   attendance    AttendanceEvent[]
 

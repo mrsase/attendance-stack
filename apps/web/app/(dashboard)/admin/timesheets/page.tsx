@@ -3,11 +3,28 @@
 import { useEffect, useMemo, useState } from 'react';
 
 type Dept = { id: string; name: string };
-type TSRow = { day: string; expectedMinutes: number; actualMinutes: number; deltaMinutes: number; sessions: { start: string; end: string }[] };
+type TSRow = {
+  day: string;
+  expectedMinutes: number;
+  actualMinutes: number;
+  deltaMinutes: number;
+  lateMinutes?: number;
+  overtimeMinutes?: number;
+  sessions: { start: string; end: string }[];
+};
 type UserTS = {
-  id: string; name: string | null; email: string | null; department: string | null;
-  totals: { expected: number; actual: number; delta: number };
+  id: string;
+  name: string | null;
+  email: string | null;
+  department: string | null;
+  totals: { expected: number; actual: number; delta: number; lateMinutes?: number; overtimeMinutes?: number };
   rows: TSRow[];
+  leaveBalance?: {
+    allowanceMinutes: number;
+    carryOverMinutes: number;
+    usedMinutes: number;
+    remainingMinutes: number;
+  } | null;
 };
 
 function mins(h: number) {
@@ -44,7 +61,8 @@ export default function Page() {
     const r = await fetch(`/api/org/users?departmentId=${id}`, { cache: 'no-store' });
     if (!r.ok) return;
     const j = await r.json();
-    setUserOptions(j.users || []);
+    const options = (j.users || []).map((u: any) => ({ id: u.id, name: u.name, email: u.email }));
+    setUserOptions(options);
   }
 
   useEffect(() => { loadUsersForDept(departmentId || undefined); }, [departmentId]);
@@ -68,9 +86,17 @@ export default function Page() {
   }
 
   const totals = useMemo(() => {
-    let e = 0, a = 0;
-    for (const u of users) { e += u.totals.expected; a += u.totals.actual; }
-    return { expected: e, actual: a, delta: a - e };
+    let expected = 0;
+    let actual = 0;
+    let late = 0;
+    let overtime = 0;
+    for (const u of users) {
+      expected += u.totals.expected;
+      actual += u.totals.actual;
+      late += u.totals.lateMinutes ?? 0;
+      overtime += u.totals.overtimeMinutes ?? 0;
+    }
+    return { expected, actual, delta: actual - expected, late, overtime };
   }, [users]);
 
   const exportHref = (() => {
@@ -113,10 +139,18 @@ export default function Page() {
           <a href={exportHref} className="rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50">Export CSV</a>
         </div>
 
-        <div className="lg:col-span-3 ml-auto rounded-xl border px-3 py-2 text-sm">
-          <span className="mr-3">Expected: <b>{mins(totals.expected)}</b></span>
-          <span className="mr-3">Actual: <b>{mins(totals.actual)}</b></span>
-          <span>Delta: <b className={totals.delta >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{mins(totals.delta)}</b></span>
+        <div className="lg:col-span-3 ml-auto flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm">
+          <span>Expected: <b>{mins(totals.expected)}</b></span>
+          <span>Actual: <b>{mins(totals.actual)}</b></span>
+          <span>
+            Delta:{' '}
+            <b className={totals.delta >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{mins(totals.delta)}</b>
+          </span>
+          <span>Late: <b className={totals.late > 0 ? 'text-rose-600' : ''}>{mins(totals.late)}</b></span>
+          <span>
+            Overtime:{' '}
+            <b className={totals.overtime > 0 ? 'text-emerald-700' : ''}>{mins(totals.overtime)}</b>
+          </span>
         </div>
       </div>
 
@@ -129,6 +163,9 @@ export default function Page() {
               <th className="px-3 py-2">Expected</th>
               <th className="px-3 py-2">Actual</th>
               <th className="px-3 py-2">Delta</th>
+              <th className="px-3 py-2">Late</th>
+              <th className="px-3 py-2">Overtime</th>
+              <th className="px-3 py-2">Leave remaining</th>
             </tr>
           </thead>
           <tbody>
@@ -136,7 +173,7 @@ export default function Page() {
               <Row key={u.id} u={u} />
             ))}
             {!users.length && !loading && (
-              <tr><td className="px-3 py-3 text-gray-500" colSpan={5}>No results.</td></tr>
+              <tr><td className="px-3 py-3 text-gray-500" colSpan={8}>No results.</td></tr>
             )}
           </tbody>
         </table>
@@ -149,6 +186,7 @@ export default function Page() {
 
 function Row({ u }: { u: UserTS }) {
   const [open, setOpen] = useState(false);
+  const leave = u.leaveBalance;
   return (
     <>
       <tr className="border-t cursor-pointer hover:bg-gray-50" onClick={()=>setOpen(!open)}>
@@ -157,10 +195,19 @@ function Row({ u }: { u: UserTS }) {
         <td className="px-3 py-2">{mins(u.totals.expected)}</td>
         <td className="px-3 py-2">{mins(u.totals.actual)}</td>
         <td className="px-3 py-2"><span className={u.totals.delta>=0?'text-emerald-700':'text-rose-700'}>{mins(u.totals.delta)}</span></td>
+        <td className="px-3 py-2 text-rose-600">{mins(u.totals.lateMinutes ?? 0)}</td>
+        <td className="px-3 py-2 text-emerald-700">{mins(u.totals.overtimeMinutes ?? 0)}</td>
+        <td className="px-3 py-2">
+          {leave ? (
+            <span className={leave.remainingMinutes > 0 ? 'text-emerald-700' : 'text-rose-600'}>
+              {mins(leave.remainingMinutes)}
+            </span>
+          ) : '—'}
+        </td>
       </tr>
       {open && (
         <tr className="bg-gray-50">
-          <td className="px-3 py-2" colSpan={5}>
+          <td className="px-3 py-2" colSpan={8}>
             <div className="overflow-hidden rounded-lg border">
               <table className="min-w-full text-xs">
                 <thead className="bg-white text-left font-semibold text-gray-600">
@@ -169,6 +216,8 @@ function Row({ u }: { u: UserTS }) {
                     <th className="px-3 py-2">Expected</th>
                     <th className="px-3 py-2">Actual</th>
                     <th className="px-3 py-2">Delta</th>
+                    <th className="px-3 py-2">Late</th>
+                    <th className="px-3 py-2">Overtime</th>
                     <th className="px-3 py-2">Sessions (UTC)</th>
                   </tr>
                 </thead>
@@ -179,6 +228,8 @@ function Row({ u }: { u: UserTS }) {
                       <td className="px-3 py-2">{mins(r.expectedMinutes)}</td>
                       <td className="px-3 py-2">{mins(r.actualMinutes)}</td>
                       <td className="px-3 py-2"><span className={r.deltaMinutes>=0?'text-emerald-700':'text-rose-700'}>{mins(r.deltaMinutes)}</span></td>
+                      <td className="px-3 py-2 text-rose-600">{mins(r.lateMinutes ?? 0)}</td>
+                      <td className="px-3 py-2 text-emerald-700">{mins(r.overtimeMinutes ?? 0)}</td>
                       <td className="px-3 py-2">
                         {r.sessions.length ? r.sessions.map((s,i)=>(
                           <span key={i} className="mr-2 font-mono">{s.start.slice(11,16)}–{s.end.slice(11,16)}</span>

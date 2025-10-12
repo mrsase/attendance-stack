@@ -3,6 +3,7 @@ import { prisma } from '@repo/db';
 import { requireUser } from '@/lib/session';
 import { hasAnyRole, ROLE } from '@/lib/rbac';
 import { dailyTimesheet, parseISOYMD } from '@/lib/timesheet';
+import { getLeaveBalanceForUsers } from '@/lib/leave';
 
 export async function GET(req: Request) {
   try {
@@ -43,20 +44,48 @@ export async function GET(req: Request) {
       new Date(start.getTime() + i * 86400000).toISOString().slice(0,10)
     );
 
+    const leaveBalances = await getLeaveBalanceForUsers(
+      found.map((u) => u.id),
+      fy
+    );
+
     const users = [];
     for (const u of found) {
-      let expected = 0, actual = 0;
+      let expected = 0;
+      let actual = 0;
+      let late = 0;
+      let overtime = 0;
       const rows = [];
       for (const iso of dayIsos) {
         // eslint-disable-next-line no-await-in-loop
         const r = await dailyTimesheet(u.id, me.orgId, iso);
         expected += r.expectedMinutes;
         actual += r.actualMinutes;
+        late += r.lateMinutes ?? 0;
+        overtime += r.overtimeMinutes ?? 0;
         rows.push(r);
       }
+      const leave = leaveBalances.get(u.id);
       users.push({
-        id: u.id, name: u.name, email: u.email, department: u.department?.name ?? null,
-        totals: { expected, actual, delta: actual - expected },
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        department: u.department?.name ?? null,
+        totals: {
+          expected,
+          actual,
+          delta: actual - expected,
+          lateMinutes: late,
+          overtimeMinutes: overtime,
+        },
+        leaveBalance: leave
+          ? {
+              allowanceMinutes: leave.allowanceMinutes,
+              carryOverMinutes: leave.carryOverMinutes,
+              usedMinutes: leave.usedMinutes,
+              remainingMinutes: leave.remainingMinutes,
+            }
+          : null,
         rows,
       });
     }

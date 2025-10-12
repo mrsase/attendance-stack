@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@repo/db";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
@@ -10,17 +10,18 @@ const Body = z.object({
 });
 
 export async function POST(
-  req: Request,
-  { params }: { params: { id: string } }
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { id } = await context.params;
     const user = await requireUser();
     const parsed = Body.safeParse(await req.json().catch(() => ({})));
     if (!parsed.success)
       return NextResponse.json({ error: "invalid_payload" }, { status: 400 });
 
     const leave = await prisma.leaveRequest.findUnique({
-      where: { id: params.id },
+      where: { id },
       select: { id: true, orgId: true, status: true, departmentId: true },
     });
     if (!leave || leave.orgId !== user.orgId)

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Route } from 'next';
 import { requireUser } from '@/lib/session';
 import { hasAnyRole, ROLE } from '@/lib/rbac';
 
@@ -36,6 +37,8 @@ export default async function DashboardHome() {
             <Card title="Company timesheets" desc="Department/user filters + CSV." href="/admin/timesheets" emoji="🏢" />
             <Card title="Calendars" desc="Work calendars, rules & holidays." href="/admin/calendars" emoji="📆" />
             <Card title="Sites" desc="Manage geofences and Wi-Fi lists." href="/admin/sites" emoji="📍" />
+            <Card title="Contracts" desc="Assign calendars & leave allowances." href="/admin/employees" emoji="🧑‍💼" />
+            <Card title="Reports" desc="Company-wide late & overtime insight." href="/admin/reports" emoji="📈" />
           </>
         )}
       </div>
@@ -46,7 +49,7 @@ export default async function DashboardHome() {
 function Card({ title, desc, href, emoji }: { title: string; desc: string; href: string; emoji: string }) {
   return (
     <Link
-      href={href}
+      href={href as Route}
       className="group relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:bg-slate-50"
     >
       <div className="absolute -right-6 -top-6 aspect-square w-24 rounded-full bg-slate-100 transition-transform group-hover:scale-110" />

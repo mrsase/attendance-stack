@@ -7,13 +7,15 @@ export default function CalendarForm() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [timezone, setTimezone] = useState('Asia/Tehran');
-  const [weekendDays, setWeekendDays] = useState<number[]>([5]);
+  const [weekendDays, setWeekendDays] = useState<number[]>([4, 5]);
   const [template, setTemplate] = useState<'IR_DEFAULT' | 'EMPTY'>('IR_DEFAULT');
+  const [autoCloseThuFri, setAutoCloseThuFri] = useState(true);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   function toggleWeekend(d: number) {
+    if (autoCloseThuFri && (d === 4 || d === 5)) return;
     setWeekendDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
   }
 
@@ -69,6 +71,19 @@ export default function CalendarForm() {
 
       <div>
         <label className="mb-1 block text-sm font-medium">Weekend days</label>
+        <label className="mb-2 inline-flex items-center gap-2 text-xs text-gray-600">
+          <input
+            type="checkbox"
+            checked={autoCloseThuFri}
+            onChange={(e) => {
+              setAutoCloseThuFri(e.target.checked);
+              if (e.target.checked) {
+                setWeekendDays((prev) => Array.from(new Set([...prev, 4, 5])));
+              }
+            }}
+          />
+          Automatically close Thursdays & Fridays
+        </label>
         <div className="flex flex-wrap gap-2">
           {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label, i) => (
             <label key={i} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
@@ -76,6 +91,7 @@ export default function CalendarForm() {
                 type="checkbox"
                 checked={weekendDays.includes(i)}
                 onChange={() => toggleWeekend(i)}
+                disabled={autoCloseThuFri && (i === 4 || i === 5)}
               />
               {label} ({i})
             </label>
