@@ -26,6 +26,7 @@ export function buildNavGroups(me: UserWithRoles): NavGroup[] {
         { href: '/me/leave' as Route,          label: 'Leave',        icon: '🛫' },
         { href: '/me/corrections' as Route,    label: 'Corrections',  icon: '📝' },
         { href: '/me/timesheet' as Route,      label: 'Timesheet',    icon: '📊' },
+        { href: '/me/account' as Route,        label: 'Account',      icon: '🔒' },
       ],
     },
     ...(canTeam
@@ -49,7 +50,10 @@ export function buildNavGroups(me: UserWithRoles): NavGroup[] {
               { href: '/admin/approvals/corrections' as Route,  label: 'Corrections approvals', icon: '🧾' },
               { href: '/admin/timesheets' as Route,             label: 'Company timesheets',    icon: '🏢' },
               { href: '/admin/calendars' as Route,              label: 'Calendars',             icon: '📆' },
+              { href: '/admin/departments' as Route,           label: 'Departments',         icon: '🏷️' },
+              { href: '/admin/users' as Route,                 label: 'Add users',            icon: '➕' },
               { href: '/admin/sites' as Route,                  label: 'Sites',                 icon: '📍' },
+              { href: '/admin/access-control' as Route,         label: 'Access control',        icon: '🛡️' },
               { href: '/admin/employees' as Route,              label: 'Employees',            icon: '🧑‍💼' },
               { href: '/admin/reports' as Route,                label: 'Reports',              icon: '📈' },
             ],

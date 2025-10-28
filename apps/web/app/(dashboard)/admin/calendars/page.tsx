@@ -61,7 +61,7 @@ export default async function Page() {
                   <td className="px-3 py-2">{c._count.assignments}</td>
                   <td className="px-3 py-2 text-right">
                     <Link
-                      href={`/admin/calendars/${c.id}` as any}
+                      href={`/admin/calendars/${c.id}`}
                       className="rounded-lg border px-3 py-1.5 hover:bg-gray-50"
                     >
                       Edit

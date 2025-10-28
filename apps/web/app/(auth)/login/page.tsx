@@ -3,8 +3,8 @@
 import { useState } from 'react';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('it.manager@example.com');
-  const [password, setPassword] = useState('ChangeMe!123');
+  const [email, setEmail] = useState('ali.goli@fourmind.co');
+  const [password, setPassword] = useState('12345678');
   const [showPw, setShowPw] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [variant, setVariant] = useState<'neutral' | 'error' | 'success'>('neutral');

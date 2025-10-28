@@ -33,16 +33,15 @@ export async function GET(req: Request) {
     for (let i = 0; i < days; i++) {
       const d = new Date(start.getTime() + i * 86400000);
       const iso = d.toISOString().slice(0, 10);
-      // eslint-disable-next-line no-await-in-loop
       out.push(await dailyTimesheet(user.id, user.orgId, iso));
     }
 
     return NextResponse.json({ ok: true, rows: out });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
       return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     }
-    console.error(e);
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

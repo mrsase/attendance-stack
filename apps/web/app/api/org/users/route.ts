@@ -31,7 +31,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({ ok: true, users });
-  } catch (e) {
+  } catch {
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

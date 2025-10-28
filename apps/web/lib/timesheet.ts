@@ -277,7 +277,7 @@ export async function actualMinutesForDay(
     }
   }
 
-  const { sessions } = pairEventsToSessions(events as any, dayStartUtc, dayEndUtc);
+  const { sessions } = pairEventsToSessions(events, dayStartUtc, dayEndUtc);
   let total = 0;
   for (const s of sessions) total += minutesBetween(s.start, s.end);
   return { minutes: total, sessions, firstIn, lastOut };

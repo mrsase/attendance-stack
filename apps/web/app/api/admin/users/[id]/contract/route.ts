@@ -89,14 +89,17 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     }
 
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
       return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     }
-    if (e?.status === 403) {
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     }
-    console.error(e);
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

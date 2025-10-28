@@ -62,10 +62,11 @@ export async function POST(
     });
 
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
-    if (e?.message === "unauthorized")
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    console.error(e);
-    return NextResponse.json({ error: "server_error" }, { status: 500 });
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    console.error(error);
+    return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

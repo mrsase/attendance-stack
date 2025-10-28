@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import FancyDateTimeInput from '@/components/ui/FancyDateTimeInput';
+import type { FancyDateQuickAction } from '@/components/ui/FancyDateInput';
+import type { FancyTimeQuickAction } from '@/components/ui/FancyTimeInput';
 
 type EventRow = { id: string; type: 'CLOCK_IN'|'CLOCK_OUT'; at: string; source: 'WEB'|'MOBILE'|'KIOSK'; withinGeofence: boolean|null; };
 type CorrRow = {
@@ -15,10 +18,46 @@ type CorrRow = {
   decisionNote: string|null;
 };
 
+const ACTIONS = ['ADD', 'UPDATE', 'DELETE'] as const;
+const EVENT_TYPES = ['CLOCK_IN', 'CLOCK_OUT'] as const;
+
+type Action = (typeof ACTIONS)[number];
+type EventType = (typeof EVENT_TYPES)[number];
+
+const isAction = (value: string): value is Action => ACTIONS.includes(value as Action);
+const isEventType = (value: string): value is EventType => EVENT_TYPES.includes(value as EventType);
+
+function formatDate(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function formatTime(date: Date) {
+  return date.toISOString().slice(11, 16);
+}
+
+function addMinutes(base: Date, minutes: number) {
+  const copy = new Date(base.getTime());
+  copy.setMinutes(copy.getMinutes() + minutes);
+  return copy;
+}
+
+function addDays(base: Date, days: number) {
+  const copy = new Date(base.getTime());
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+function roundToStep(date: Date, stepMinutes: number) {
+  const step = Math.max(1, stepMinutes);
+  const ms = step * 60000;
+  return new Date(Math.round(date.getTime() / ms) * ms);
+}
+
+
 export default function Page() {
-  const [action, setAction] = useState<'ADD'|'UPDATE'|'DELETE'>('ADD');
+  const [action, setAction] = useState<Action>('ADD');
   const [targetId, setTargetId] = useState<string>('');
-  const [proposedType, setProposedType] = useState<'CLOCK_IN'|'CLOCK_OUT'>('CLOCK_IN');
+  const [proposedType, setProposedType] = useState<EventType>('CLOCK_IN');
   const [proposedAt, setProposedAt] = useState(''); // YYYY-MM-DDTHH:MM (UTC)
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -29,27 +68,62 @@ export default function Page() {
   const [mine, setMine] = useState<CorrRow[]>([]);
   const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     const [r1, r2] = await Promise.all([
       fetch('/api/attendance/recent?days=14', { cache: 'no-store' }),
       fetch('/api/corrections/mine', { cache: 'no-store' }),
     ]);
     if (r1.ok) {
-      const j = await r1.json();
-      setRecent(j.items as EventRow[]);
+      const j: unknown = await r1.json();
+      if (j && typeof j === 'object' && 'items' in j && Array.isArray((j as { items: unknown[] }).items)) {
+        setRecent((j as { items: EventRow[] }).items);
+      } else {
+        setRecent([]);
+      }
     }
     if (r2.ok) {
-      const j = await r2.json();
-      setMine(j.items as CorrRow[]);
+      const j: unknown = await r2.json();
+      if (j && typeof j === 'object' && 'items' in j && Array.isArray((j as { items: unknown[] }).items)) {
+        setMine((j as { items: CorrRow[] }).items);
+      } else {
+        setMine([]);
+      }
     }
     setLoading(false);
-  }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const needsTarget = action !== 'ADD';
   const needsProposal = action !== 'DELETE';
+
+  const proposedDateQuick = useMemo<FancyDateQuickAction[]>(
+    () => [
+      { label: 'Today', value: () => formatDate(new Date()) },
+      { label: 'Yesterday', value: () => formatDate(addDays(new Date(), -1)) },
+      { label: 'Last week', value: () => formatDate(addDays(new Date(), -7)) },
+    ],
+    []
+  );
+
+  const proposedTimeQuick = useMemo<FancyTimeQuickAction[]>(
+    () => [
+      { label: 'Now', value: () => formatTime(roundToStep(new Date(), 1)) },
+      { label: '-15m', value: () => formatTime(roundToStep(addMinutes(new Date(), -15), 1)) },
+      { label: '+15m', value: () => formatTime(roundToStep(addMinutes(new Date(), 15), 1)) },
+      {
+        label: 'Align with target',
+        value: () => {
+          const target = recent.find((row) => row.id === targetId);
+          if (!target) return proposedAt.slice(11, 16) || formatTime(new Date());
+          return formatTime(roundToStep(new Date(target.at), 1));
+        },
+      },
+      { label: 'Top of hour', value: () => formatTime(roundToStep(new Date(), 60)) },
+    ],
+    [proposedAt, recent, targetId]
+  );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -77,8 +151,9 @@ export default function Page() {
       setProposedAt('');
       setNote('');
       await load();
-    } catch (e: any) {
-      setErr(e?.message || 'Submit failed');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Submit failed';
+      setErr(message);
     } finally {
       setSaving(false);
     }
@@ -92,7 +167,16 @@ export default function Page() {
       <form onSubmit={submit} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm font-medium">Action</label>
-          <select value={action} onChange={(e) => setAction(e.target.value as any)} className="w-full rounded-lg border border-gray-300 px-3 py-2">
+          <select
+            value={action}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (isAction(next)) {
+                setAction(next);
+              }
+            }}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2"
+          >
             <option value="ADD">Add new punch</option>
             <option value="UPDATE">Update an existing punch</option>
             <option value="DELETE">Delete an existing punch</option>
@@ -117,20 +201,31 @@ export default function Page() {
           <>
             <div>
               <label className="mb-1 block text-sm font-medium">Proposed type</label>
-              <select value={proposedType} onChange={(e) => setProposedType(e.target.value as any)} className="w-full rounded-lg border border-gray-300 px-3 py-2">
+              <select
+                value={proposedType}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (isEventType(next)) {
+                    setProposedType(next);
+                  }
+                }}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2"
+              >
                 <option value="CLOCK_IN">CLOCK_IN</option>
                 <option value="CLOCK_OUT">CLOCK_OUT</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium">Proposed time (UTC)</label>
-              <input
-                className="w-full rounded-lg border border-gray-300 px-3 py-2"
-                placeholder="2025-04-01T09:00"
+              <FancyDateTimeInput
+                label="Proposed time (UTC)"
+                className="w-full"
                 value={proposedAt}
-                onChange={(e) => setProposedAt(e.target.value)}
+                onChange={(value) => setProposedAt(value)}
+                minuteStep={1}
+                dateQuickActions={proposedDateQuick}
+                timeQuickActions={proposedTimeQuick}
+                helper="We record this as UTC automatically."
               />
-              <p className="mt-1 text-xs text-gray-500">Format: YYYY-MM-DDTHH:MM (UTC)</p>
             </div>
           </>
         )}
@@ -140,12 +235,17 @@ export default function Page() {
           <textarea className="w-full rounded-lg border border-gray-300 px-3 py-2" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
 
-        <div className="sm:col-span-2 flex items-center gap-3">
-          <button disabled={saving} className="rounded-lg bg-gray-900 px-4 py-2 text-white hover:bg-black disabled:opacity-60">
+        <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+          <button
+            disabled={
+              saving || (needsTarget && !targetId) || (needsProposal && (!proposedAt || !proposedType))
+            }
+            className="rounded-lg bg-gray-900 px-4 py-2 text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-gray-400"
+          >
             {saving ? 'Submitting…' : 'Submit correction'}
           </button>
-          {ok && <span className="text-sm rounded bg-green-50 px-3 py-2 text-green-700">{ok}</span>}
-          {err && <span className="text-sm rounded bg-red-50 px-3 py-2 text-red-700">{err}</span>}
+          {ok && <span className="rounded bg-green-50 px-3 py-2 text-sm text-green-700">{ok}</span>}
+          {err && <span className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{err}</span>}
         </div>
       </form>
 
@@ -156,35 +256,72 @@ export default function Page() {
         ) : !mine.length ? (
           <p className="text-sm text-gray-600">No correction requests yet.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-gray-200">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
-                <tr>
-                  <th className="px-3 py-2">Action</th>
-                  <th className="px-3 py-2">Target</th>
-                  <th className="px-3 py-2">Proposed</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Decision</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mine.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="px-3 py-2">{r.action}</td>
-                    <td className="px-3 py-2">{r.targetEventId ? r.targetEventId.slice(0,8)+'…' : '—'}</td>
-                    <td className="px-3 py-2">
-                      {r.proposedType ?? '—'}{' '}
-                      {r.proposedAt ? ' • ' + new Date(r.proposedAt).toISOString().slice(0,16).replace('T',' ') : ''}
-                    </td>
-                    <td className="px-3 py-2">{r.status}</td>
-                    <td className="px-3 py-2">{r.decisionNote ?? '—'}</td>
+          <>
+            <div className="space-y-3 md:hidden">
+              {mine.map((r) => (
+                <CorrectionCard key={r.id} row={r} />
+              ))}
+            </div>
+            <div className="hidden overflow-hidden rounded-xl border border-gray-200 md:block">
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
+                  <tr>
+                    <th className="px-3 py-2">Action</th>
+                    <th className="px-3 py-2">Target</th>
+                    <th className="px-3 py-2">Proposed</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Decision</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {mine.map((r) => (
+                    <tr key={r.id} className="border-t">
+                      <td className="px-3 py-2">{r.action}</td>
+                      <td className="px-3 py-2">{r.targetEventId ? r.targetEventId.slice(0,8)+'…' : '—'}</td>
+                      <td className="px-3 py-2">
+                        {r.proposedType ?? '—'}{' '}
+                        {r.proposedAt ? ' • ' + new Date(r.proposedAt).toISOString().slice(0,16).replace('T',' ') : ''}
+                      </td>
+                      <td className="px-3 py-2">{r.status}</td>
+                      <td className="px-3 py-2">{r.decisionNote ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </>
+  );
+}
+
+function CorrectionCard({ row }: { row: CorrRow }) {
+  const proposedAt = row.proposedAt ? new Date(row.proposedAt).toISOString().slice(0, 16).replace('T', ' ') : null;
+
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-semibold text-gray-900">{row.action}</span>
+        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">{row.status}</span>
+      </div>
+      <dl className="mt-3 space-y-2 text-sm">
+        <div className="flex items-start justify-between">
+          <dt className="text-gray-500">Target</dt>
+          <dd className="font-mono text-gray-900">{row.targetEventId ? `${row.targetEventId.slice(0, 8)}…` : '—'}</dd>
+        </div>
+        <div className="space-y-1">
+          <dt className="text-gray-500">Proposed</dt>
+          <dd className="text-gray-900">
+            {row.proposedType ?? '—'}
+            {proposedAt ? <span className="ml-1 font-mono text-xs text-gray-500">{proposedAt}</span> : null}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">Decision note</dt>
+          <dd className="text-gray-900">{row.decisionNote ?? '—'}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }

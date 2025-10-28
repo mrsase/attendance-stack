@@ -2,9 +2,8 @@
   "name": "attendance-stack",
   "private": true,
   "scripts": {
-    "dev": "turbo run dev --parallel --filter=web --filter=mobile",
+    "dev": "turbo run dev --filter=web",
     "dev:web": "pnpm --filter web dev",
-    "dev:expo": "pnpm --filter expo dev",
     "build": "turbo run build",
     "lint": "turbo run lint"
   },

@@ -1,5 +1,7 @@
-export function toCSV(rows: (string | number | null | undefined)[][]): string {
-  const esc = (v: any) => {
+type CsvValue = string | number | null | undefined;
+
+export function toCSV(rows: CsvValue[][]): string {
+  const esc = (v: CsvValue) => {
     if (v === null || v === undefined) return '';
     const s = String(v);
     if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;

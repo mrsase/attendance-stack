@@ -3,6 +3,7 @@ import { prisma } from '@repo/db';
 import { z } from 'zod';
 import { requireUser } from '@/lib/session';
 import { requireAnyRole, ROLE } from '@/lib/rbac';
+import { hhmmToMinutes } from '@/lib/time';
 
 function ensureThuFriClosed(days: number[]) {
   const set = new Set(days);
@@ -16,6 +17,8 @@ const CreateBody = z.object({
   timezone: z.string().default('Asia/Tehran'),
   weekendDays: z.array(z.number().int().min(0).max(6)).default([4, 5]),
   template: z.enum(['IR_DEFAULT', 'EMPTY']).default('IR_DEFAULT'),
+  workingStart: z.string().default('09:00'),
+  workingEnd: z.string().default('17:00'),
 });
 
 export async function GET() {
@@ -33,10 +36,17 @@ export async function GET() {
     });
 
     return NextResponse.json({ ok: true, calendars });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }
@@ -50,8 +60,15 @@ export async function POST(req: Request) {
     const parsed = CreateBody.safeParse(payload);
     if (!parsed.success) return NextResponse.json({ error: 'invalid_payload' }, { status: 400 });
 
-    const { name, timezone, weekendDays, template } = parsed.data;
+    const { name, timezone, weekendDays, template, workingStart, workingEnd } = parsed.data;
     const weekend = ensureThuFriClosed(weekendDays);
+
+    const startMin = hhmmToMinutes(workingStart);
+    const endMin = hhmmToMinutes(workingEnd);
+
+    if (startMin == null || endMin == null || startMin >= endMin) {
+      return NextResponse.json({ error: 'invalid_hours' }, { status: 400 });
+    }
 
     const created = await prisma.workCalendar.create({
       data: {
@@ -60,29 +77,33 @@ export async function POST(req: Request) {
         timezone,
         weekendDays: weekend,
         rules: {
-          create: template === 'IR_DEFAULT'
-            ? [
-                { weekday: 0, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Sun
-                { weekday: 1, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Mon
-                { weekday: 2, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Tue
-                { weekday: 3, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Wed
-                { weekday: 4, isOff: true }, // Thu closed
-                { weekday: 5, isOff: true }, // Fri closed
-                { weekday: 6, isOff: true }, // Sat (adjust if needed)
-              ]
-            : // EMPTY template: mark all off; you’ll edit later
-              Array.from({ length: 7 }).map((_, i) => ({ weekday: i, isOff: true })),
+          create:
+            template === 'IR_DEFAULT'
+              ? Array.from({ length: 7 }).map((_, weekday) =>
+                  weekend.includes(weekday) ? { weekday, isOff: true } : { weekday, isOff: false, startMin, endMin }
+                )
+              : Array.from({ length: 7 }).map((_, weekday) => ({ weekday, isOff: true })),
         },
       },
       select: { id: true },
     });
 
     return NextResponse.json({ ok: true, id: created.id });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    if (e?.code === 'P2002') return NextResponse.json({ error: 'duplicate_name' }, { status: 409 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    const code = (error as { code?: unknown }).code;
+    if (code === 'P2002') {
+      return NextResponse.json({ error: 'duplicate_name' }, { status: 409 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

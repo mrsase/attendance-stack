@@ -86,7 +86,6 @@ export async function GET(req: Request) {
     let lateTotal = 0;
     let overtimeTotal = 0;
     for (const iso of dayIsos) {
-      // eslint-disable-next-line no-await-in-loop
       const r = await dailyTimesheet(u.id, me.orgId, iso);
       expected += r.expectedMinutes;
       actual += r.actualMinutes;

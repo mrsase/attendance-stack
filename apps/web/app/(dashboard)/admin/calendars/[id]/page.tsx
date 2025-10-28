@@ -10,8 +10,9 @@ const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export default async function CalendarDetailsPage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   const user = await getCurrentUser();
   const allowed =
     !!user && hasAnyRole(user, [ROLE.SUPER_ADMIN, ROLE.IT_MANAGER, ROLE.HR_MANAGER]);
@@ -21,7 +22,7 @@ export default async function CalendarDetailsPage({
 
   // Calendar (with rules + counts)
   const cal = await prisma.workCalendar.findUnique({
-    where: { id: params.id },
+    where: { id },
     include: {
       rules: true,
       _count: { select: { assignments: true } },
@@ -64,7 +65,7 @@ export default async function CalendarDetailsPage({
           </Link>
           {/* We'll add a full editor soon */}
           <Link
-            href={`/admin/calendars/${cal.id}/edit` as any}
+            href={`/admin/calendars/${cal.id}/edit`}
             className="rounded-lg bg-gray-900 px-3 py-2 text-sm text-white hover:bg-black"
           >
             Edit

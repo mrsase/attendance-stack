@@ -1,24 +1,26 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "tui",
-  "globalEnv": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL"],
+  "globalEnv": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL", "PUNCH_THROTTLE_SECONDS", "AUTH_COOKIE_SECURE"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*", "apps/*/.env*", "packages/*/.env*"],
       "outputs": [".next/**", "!.next/cache/**"],
-      "env": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL"]
+      "env": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL", "PUNCH_THROTTLE_SECONDS", "AUTH_COOKIE_SECURE"]
     },
     "lint": {
-      "dependsOn": ["^lint"]
+      "dependsOn": ["^lint"],
+      "env": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL", "PUNCH_THROTTLE_SECONDS", "AUTH_COOKIE_SECURE"]
     },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["^check-types"],
+      "env": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL", "PUNCH_THROTTLE_SECONDS", "AUTH_COOKIE_SECURE"]
     },
     "dev": {
       "cache": false,
       "persistent": true,
-      "env": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL"]
+      "env": ["NODE_ENV", "AUTH_COOKIE_NAME", "SESSION_TTL_DAYS", "DATABASE_URL", "PUNCH_THROTTLE_SECONDS", "AUTH_COOKIE_SECURE"]
     }
   }
 }

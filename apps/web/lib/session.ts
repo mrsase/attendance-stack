@@ -32,6 +32,7 @@ export async function issueSession(userId: string, req?: Request) {
     undefined;
   const ua = req?.headers.get('user-agent') ?? undefined;
 
+  console.log('[web][session] issueSession', { userId, ip, ua, expiresAt });
   await prisma.session.create({
     data: { userId, tokenHash, expiresAt, ip, userAgent: ua },
   });
@@ -67,10 +68,13 @@ export async function getCurrentUser() {
 export async function requireUser() {
   const user = await getCurrentUser();
   if (!user) {
-    const err = new Error('unauthorized');
+    console.log('[web][session] requireUser -> unauthorized');
+    type StatusError = Error & { status?: number };
+    const err: StatusError = new Error('unauthorized');
     // (optional) attach a status so your routes can branch on it
-    (err as any).status = 401;
+    err.status = 401;
     throw err;
   }
+  console.log('[web][session] requireUser -> ok', { id: user.id, email: user.email });
   return user;
 }

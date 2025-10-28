@@ -7,6 +7,7 @@ export const ROLE = {
   DIRECTOR: 'DIRECTOR',
   MANAGER: 'MANAGER',
   EMPLOYEE: 'EMPLOYEE',
+  CEO: 'CEO',
 } as const;
 
 export type RoleName = keyof typeof ROLE | Role;

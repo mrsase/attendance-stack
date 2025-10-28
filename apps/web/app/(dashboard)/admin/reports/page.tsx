@@ -54,7 +54,6 @@ export default async function Page() {
     let late = 0;
     let overtime = 0;
     for (const iso of dayIsos) {
-      // eslint-disable-next-line no-await-in-loop
       const row = await dailyTimesheet(user.id, me.orgId, iso);
       expected += row.expectedMinutes;
       actual += row.actualMinutes;

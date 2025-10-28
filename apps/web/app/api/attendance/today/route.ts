@@ -41,11 +41,11 @@ export async function GET() {
     });
 
     return NextResponse.json({ ok: true, currentAction, status, since, throttleSecondsLeft, events });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
       return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     }
-    console.error(e);
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

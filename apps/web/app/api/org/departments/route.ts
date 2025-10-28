@@ -16,7 +16,7 @@ export async function GET() {
     });
 
     return NextResponse.json({ ok: true, departments: depts });
-  } catch (e) {
+  } catch {
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

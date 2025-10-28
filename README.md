@@ -54,6 +54,15 @@ English/LTR UI. Designed to operate on **Jalali/Shamsi calendars** (holidays + l
   * Per-day **actual minutes** (pair in/out; clip at day bounds).
   * **My Timesheet** UI: daily table + sessions and totals.
 
+* **Responsive web dashboard**
+
+  * Optimized layouts for mobile and desktop with card-first summaries.
+  * Role-aware navigation adapts in the sidebar and mobile drawer.
+
+* **Account security**
+
+  * Users can rotate their own passwords from the dashboard.
+
 ---
 
 ## 🧭 Roadmap (near-term)
@@ -61,8 +70,7 @@ English/LTR UI. Designed to operate on **Jalali/Shamsi calendars** (holidays + l
 * **Manager/HR timesheets** (team/company filters + CSV export).
 * **Anomalies**: late start, early leave, missing punches, overtime.
 * **Jalali integration**: lightweight converter for inputs and display.
-* **Mobile (Expo) app**: BSSID capture (Android), GPS fallback, offline queued punches.
-* **RBAC Admin UI**: assign roles, designate Directors/Managers per department.
+* **Role audit trail**: historical changes to assignments.
 * **Security polish**: rate limiting, idempotency keys for punch, stronger password policy.
 * **Analytics dashboards**: under/overwork %, utilization, compliance heatmaps.
 
@@ -298,6 +306,12 @@ Open [http://localhost:3000](http://localhost:3000)
 * **Sites**
 
   * `/admin/sites` – list/create/edit
+* **Access**
+
+  * `/admin/access-control` – manage user roles and permissions
+* **Users**
+
+  * `/admin/users` – register teammates, assign roles and calendars
 
 > The left navigation is role-based; users only see what they can access.
 
@@ -308,7 +322,7 @@ Open [http://localhost:3000](http://localhost:3000)
 Common commands:
 
 ```bash
-# run all dev servers (no cache)
+# run the web dashboard (no cache)
 pnpm dev
 
 # build all
@@ -326,6 +340,9 @@ pnpm -F @repo/db prisma generate
 
 # seed dev data (web app script)
 pnpm --filter web run seed
+
+# seed default super admin user (ali.goli@fourmind.co)
+pnpm --filter web run seed-super-admin
 ```
 
 Use Turborepo filters:
@@ -381,7 +398,7 @@ Proprietary (for now). Discuss before redistribution or commercial use.
 ## 💬 Questions / Next steps
 
 * Want **manager/company timesheets** and **CSV export** next?
-* Or **mobile punch** with **BSSID** and offline queue?
+* Or **role change history** surfaced in reports?
 * Or **Jalali inputs** across forms?
 
 Open an issue with “next: \<topic>” and we’ll prioritize.

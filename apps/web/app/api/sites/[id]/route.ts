@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@repo/db';
+import { Prisma, prisma } from '@repo/db';
 import { z } from 'zod';
 import { requireUser } from '@/lib/session';
 import { requireAnyRole, ROLE } from '@/lib/rbac';
@@ -34,10 +34,10 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     const parsed = SiteBody.safeParse(payload);
     if (!parsed.success) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
 
-    const data: any = {};
+    const data: Prisma.WorkSiteUpdateInput = {};
     if (parsed.data.name !== undefined) data.name = parsed.data.name;
-    if (parsed.data.latitude !== undefined) data.latitude = String(parsed.data.latitude);
-    if (parsed.data.longitude !== undefined) data.longitude = String(parsed.data.longitude);
+    if (parsed.data.latitude !== undefined) data.latitude = new Prisma.Decimal(parsed.data.latitude);
+    if (parsed.data.longitude !== undefined) data.longitude = new Prisma.Decimal(parsed.data.longitude);
     if (parsed.data.radiusMeters !== undefined) data.radiusMeters = parsed.data.radiusMeters;
     const wifiParsed = parseWifiList(parsed.data.wifiList);
     if (wifiParsed !== undefined) data.wifiSSIDs = wifiParsed;
@@ -48,10 +48,17 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     });
 
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }
@@ -67,10 +74,17 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
 
     await prisma.workSite.delete({ where: { id } });
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

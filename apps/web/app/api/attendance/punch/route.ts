@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@repo/db';
+import { Prisma, prisma } from '@repo/db';
 import { z } from 'zod';
 import { requireUser } from '@/lib/session';
 
@@ -114,8 +114,8 @@ export async function POST(req: Request) {
         type: nextType,
         source,
         at: now, // server time
-        latitude: typeof lat === 'number' ? String(lat) as any : null,
-        longitude: typeof lng === 'number' ? String(lng) as any : null,
+        latitude: typeof lat === 'number' ? new Prisma.Decimal(lat) : null,
+        longitude: typeof lng === 'number' ? new Prisma.Decimal(lng) : null,
         withinGeofence: withinGeofence ?? null,
         ip: ip ?? null,
         wifiBSSID: wifiBSSID ?? null,
@@ -134,11 +134,11 @@ export async function POST(req: Request) {
       },
       next: nextType,
     });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
       return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
     }
-    console.error(e);
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

@@ -50,7 +50,7 @@ export async function POST(req: Request) {
         ...(user.departmentId ? { department: { connect: { id: user.departmentId } } } : {}),
         action,
         ...(targetEventId ? { targetEvent: { connect: { id: targetEventId } } } : {}),
-        proposedType: proposedType as any,
+        proposedType,
         proposedAt,
         proposedNote: note ?? null,
         status: 'PENDING',
@@ -59,9 +59,11 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, id: created.id });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

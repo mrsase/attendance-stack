@@ -58,8 +58,9 @@ export default function EmployeeContractForm({
         }
         setMessage('Updated');
         router.refresh();
-      } catch (e: any) {
-        setError(e?.message || 'Failed to update');
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Failed to update';
+        setError(message);
       }
     });
   }

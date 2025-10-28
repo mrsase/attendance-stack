@@ -96,7 +96,7 @@ async function main() {
     create: { name: 'Acme Co' },
   });
 
-  // 2) Default company calendar (Sun–Wed 09:00–17:00, Thu 09:00–13:00, Fri off)
+  // 2) Default company calendar (Sat–Wed 09:00–17:00, Thu/Fri off)
   const cal = await prisma.workCalendar.upsert({
     where: { orgId_name: { orgId: org.id, name: 'Default Calendar' } },
     update: {},
@@ -104,16 +104,16 @@ async function main() {
       orgId: org.id,
       name: 'Default Calendar',
       timezone: 'Asia/Tehran',
-      weekendDays: [5], // Friday (adjust per policy)
+      weekendDays: [4, 5],
       rules: {
         create: [
+          { weekday: 6, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Sat
           { weekday: 0, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Sun
           { weekday: 1, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Mon
           { weekday: 2, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Tue
           { weekday: 3, startMin: 9 * 60, endMin: 17 * 60, isOff: false }, // Wed
-          { weekday: 4, startMin: 9 * 60, endMin: 13 * 60, isOff: false }, // Thu (short)
+          { weekday: 4, isOff: true }, // Thu
           { weekday: 5, isOff: true }, // Fri
-          { weekday: 6, isOff: true }, // Sat (adjust if needed)
         ],
       },
     },

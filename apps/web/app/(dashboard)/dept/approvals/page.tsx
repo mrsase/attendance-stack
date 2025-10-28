@@ -22,9 +22,17 @@ export default function Page() {
     setLoading(true);
     setErr(null);
     const res = await fetch('/api/approvals/leave?scope=team', { cache: 'no-store' });
-    if (!res.ok) { setErr('Failed to load approvals'); setLoading(false); return; }
-    const j = await res.json();
-    setRows(j.items as Row[]);
+    if (!res.ok) {
+      setErr('Failed to load approvals');
+      setLoading(false);
+      return;
+    }
+    const data: unknown = await res.json();
+    if (data && typeof data === 'object' && 'items' in data && Array.isArray((data as { items: unknown[] }).items)) {
+      setRows((data as { items: Row[] }).items);
+    } else {
+      setRows([]);
+    }
     setLoading(false);
   }
 
@@ -52,39 +60,91 @@ export default function Page() {
         ) : !rows.length ? (
           <p className="text-sm text-gray-600">No pending requests.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-gray-200">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
-                <tr>
-                  <th className="px-3 py-2">Employee</th>
-                  <th className="px-3 py-2">Type</th>
-                  <th className="px-3 py-2">From</th>
-                  <th className="px-3 py-2">To</th>
-                  <th className="px-3 py-2">Reason</th>
-                  <th className="px-3 py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="px-3 py-2">{r.user.name ?? r.user.email}</td>
-                    <td className="px-3 py-2">{r.type}</td>
-                    <td className="px-3 py-2 font-mono">{new Date(r.startAt).toISOString().slice(0,16).replace('T',' ')}</td>
-                    <td className="px-3 py-2 font-mono">{new Date(r.endAt).toISOString().slice(0,16).replace('T',' ')}</td>
-                    <td className="px-3 py-2">{r.reason ?? '—'}</td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="flex gap-2">
-                        <button onClick={() => decide(r.id,'APPROVE')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700">Approve</button>
-                        <button onClick={() => decide(r.id,'REJECT')} className="rounded-lg bg-rose-600 px-3 py-1.5 text-white hover:bg-rose-700">Reject</button>
-                      </div>
-                    </td>
+          <>
+            <div className="space-y-3 md:hidden">
+              {rows.map((r) => (
+                <ApprovalCard key={r.id} row={r} onDecide={decide} />
+              ))}
+            </div>
+            <div className="hidden overflow-hidden rounded-xl border border-gray-200 md:block">
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
+                  <tr>
+                    <th className="px-3 py-2">Employee</th>
+                    <th className="px-3 py-2">Type</th>
+                    <th className="px-3 py-2">From</th>
+                    <th className="px-3 py-2">To</th>
+                    <th className="px-3 py-2">Reason</th>
+                    <th className="px-3 py-2"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-t">
+                      <td className="px-3 py-2">{r.user.name ?? r.user.email}</td>
+                      <td className="px-3 py-2">{r.type}</td>
+                      <td className="px-3 py-2 font-mono">{new Date(r.startAt).toISOString().slice(0,16).replace('T',' ')}</td>
+                      <td className="px-3 py-2 font-mono">{new Date(r.endAt).toISOString().slice(0,16).replace('T',' ')}</td>
+                      <td className="px-3 py-2">{r.reason ?? '—'}</td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex justify-end gap-2">
+                          <button onClick={() => decide(r.id,'APPROVE')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700">Approve</button>
+                          <button onClick={() => decide(r.id,'REJECT')} className="rounded-lg bg-rose-600 px-3 py-1.5 text-white hover:bg-rose-700">Reject</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
+      {err && <p className="mt-3 text-sm text-red-600">{err}</p>}
     </>
+  );
+}
+
+function ApprovalCard({ row, onDecide }: { row: Row; onDecide: (id: string, action: 'APPROVE'|'REJECT') => void }) {
+  const from = new Date(row.startAt).toISOString().slice(0, 16).replace('T', ' ');
+  const to = new Date(row.endAt).toISOString().slice(0, 16).replace('T', ' ');
+
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-gray-900">{row.user.name ?? row.user.email}</p>
+          <p className="text-xs text-gray-500">{row.type}</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => onDecide(row.id, 'APPROVE')}
+            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+          >
+            Approve
+          </button>
+          <button
+            onClick={() => onDecide(row.id, 'REJECT')}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700"
+          >
+            Reject
+          </button>
+        </div>
+      </div>
+      <dl className="mt-3 space-y-1.5 text-sm text-gray-600">
+        <div className="flex items-center justify-between">
+          <dt>From</dt>
+          <dd className="font-mono text-gray-900">{from}</dd>
+        </div>
+        <div className="flex items-center justify-between">
+          <dt>To</dt>
+          <dd className="font-mono text-gray-900">{to}</dd>
+        </div>
+        <div className="space-y-1">
+          <dt>Reason</dt>
+          <dd className="text-gray-900">{row.reason ?? '—'}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }

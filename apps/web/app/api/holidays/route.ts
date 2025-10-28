@@ -37,10 +37,17 @@ export async function GET() {
       take: 200,
     });
     return NextResponse.json({ ok: true, holidays: items });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }
@@ -67,11 +74,20 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true, id: created.id });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    if (e?.code === 'P2002') return NextResponse.json({ error: 'duplicate' }, { status: 409 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    if ((error as { code?: unknown }).code === 'P2002') {
+      return NextResponse.json({ error: 'duplicate' }, { status: 409 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

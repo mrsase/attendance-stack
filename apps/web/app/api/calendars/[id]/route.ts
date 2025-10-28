@@ -42,10 +42,11 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
 
     const { name, timezone, weekendDays, rules } = parsed.data;
     const enforcedWeekendDays = ensureThuFriClosed(weekendDays);
-    const normalizedRules = rules.map((r) =>
-      r.weekday === 4 || r.weekday === 5
-        ? { ...r, isOff: true, start: null, end: null }
-        : r
+    const weekendSet = new Set(enforcedWeekendDays);
+    const normalizedRules = rules.map((rule) =>
+      weekendSet.has(rule.weekday)
+        ? { ...rule, isOff: true, start: null, end: null }
+        : rule
     );
 
     // Update calendar fields
@@ -71,10 +72,17 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     }
 
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }
@@ -97,10 +105,17 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
 
     await prisma.workCalendar.delete({ where: { id } });
     return NextResponse.json({ ok: true });
-  } catch (e: any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    if (e?.status === 403) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const status = typeof (error as { status?: number }).status === 'number'
+      ? (error as { status?: number }).status
+      : undefined;
+    if (status === 403) {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

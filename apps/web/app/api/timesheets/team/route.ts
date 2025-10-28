@@ -49,7 +49,6 @@ export async function GET(req: Request) {
       let overtime = 0;
       const rows = [];
       for (const iso of dayIsos) {
-        // eslint-disable-next-line no-await-in-loop
         const r = await dailyTimesheet(u.id, me.orgId, iso);
         expected += r.expectedMinutes;
         actual += r.actualMinutes;
@@ -82,9 +81,11 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({ ok: true, from, to, departmentId: me.departmentId, users });
-  } catch (e:any) {
-    if (e?.message === 'unauthorized') return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    console.error(e);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'unauthorized') {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    console.error(error);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
 }

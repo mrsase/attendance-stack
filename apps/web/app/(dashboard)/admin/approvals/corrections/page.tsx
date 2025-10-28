@@ -51,43 +51,93 @@ export default function Page() {
         ) : !rows.length ? (
           <p className="text-sm text-gray-600">No pending corrections.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-gray-200">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
-                <tr>
-                  <th className="px-3 py-2">Employee</th>
-                  <th className="px-3 py-2">Dept</th>
-                  <th className="px-3 py-2">Action</th>
-                  <th className="px-3 py-2">Proposed</th>
-                  <th className="px-3 py-2">Note</th>
-                  <th className="px-3 py-2"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="px-3 py-2">{r.user.name ?? r.user.email}</td>
-                    <td className="px-3 py-2">{(r.user as any).department?.name ?? '—'}</td>
-                    <td className="px-3 py-2">
-                      {r.action}{r.targetEventId ? ` • ${r.targetEventId.slice(0,8)}…` : ''}
-                    </td>
-                    <td className="px-3 py-2">
-                      {r.proposedType ?? '—'} {r.proposedAt ? '• ' + new Date(r.proposedAt).toISOString().slice(0,16).replace('T',' ') : ''}
-                    </td>
-                    <td className="px-3 py-2">{r.proposedNote ?? '—'}</td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="flex gap-2">
-                        <button onClick={() => decide(r.id,'APPROVE')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700">Approve</button>
-                        <button onClick={() => decide(r.id,'REJECT')} className="rounded-lg bg-rose-600 px-3 py-1.5 text-white hover:bg-rose-700">Reject</button>
-                      </div>
-                    </td>
+          <>
+            <div className="space-y-3 md:hidden">
+              {rows.map((r) => (
+                <CompanyCorrectionCard key={r.id} row={r} onDecide={decide} />
+              ))}
+            </div>
+            <div className="hidden overflow-hidden rounded-xl border border-gray-200 md:block">
+              <table className="min-w-full text-sm">
+                <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-600">
+                  <tr>
+                    <th className="px-3 py-2">Employee</th>
+                    <th className="px-3 py-2">Dept</th>
+                    <th className="px-3 py-2">Action</th>
+                    <th className="px-3 py-2">Proposed</th>
+                    <th className="px-3 py-2">Note</th>
+                    <th className="px-3 py-2"></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-t">
+                      <td className="px-3 py-2">{r.user.name ?? r.user.email}</td>
+                      <td className="px-3 py-2">{r.user.department?.name ?? '—'}</td>
+                      <td className="px-3 py-2">
+                        {r.action}{r.targetEventId ? ` • ${r.targetEventId.slice(0,8)}…` : ''}
+                      </td>
+                      <td className="px-3 py-2">
+                        {r.proposedType ?? '—'} {r.proposedAt ? '• ' + new Date(r.proposedAt).toISOString().slice(0,16).replace('T',' ') : ''}
+                      </td>
+                      <td className="px-3 py-2">{r.proposedNote ?? '—'}</td>
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex justify-end gap-2">
+                          <button onClick={() => decide(r.id,'APPROVE')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700">Approve</button>
+                          <button onClick={() => decide(r.id,'REJECT')} className="rounded-lg bg-rose-600 px-3 py-1.5 text-white hover:bg-rose-700">Reject</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </>
+  );
+}
+
+function CompanyCorrectionCard({ row, onDecide }: { row: Row; onDecide: (id: string, action: 'APPROVE'|'REJECT') => void }) {
+  const proposedAt = row.proposedAt ? new Date(row.proposedAt).toISOString().slice(0, 16).replace('T', ' ') : null;
+
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-gray-900">{row.user.name ?? row.user.email}</p>
+          <p className="text-xs text-gray-500">{row.user.department?.name ?? 'No department'}</p>
+          <p className="text-xs text-gray-500">Action: {row.action}{row.targetEventId ? ` • ${row.targetEventId.slice(0, 8)}…` : ''}</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => onDecide(row.id, 'APPROVE')}
+            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+          >
+            Approve
+          </button>
+          <button
+            onClick={() => onDecide(row.id, 'REJECT')}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700"
+          >
+            Reject
+          </button>
+        </div>
+      </div>
+      <dl className="mt-3 space-y-1.5 text-sm text-gray-600">
+        <div>
+          <dt>Proposed</dt>
+          <dd className="text-gray-900">
+            {row.proposedType ?? '—'}
+            {proposedAt ? <span className="ml-1 font-mono text-xs text-gray-500">{proposedAt}</span> : null}
+          </dd>
+        </div>
+        <div>
+          <dt>Note</dt>
+          <dd className="text-gray-900">{row.proposedNote ?? '—'}</dd>
+        </div>
+      </dl>
+    </div>
   );
 }

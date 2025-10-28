@@ -51,8 +51,9 @@ export default function SiteForm({ initial }: { initial?: Site }) {
       setMsg('Saved');
       router.push('/admin/sites');
       router.refresh();
-    } catch (e: any) {
-      setErr(e?.message || 'Failed to save site');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to save site';
+      setErr(message);
     } finally {
       setLoading(false);
     }
@@ -71,8 +72,9 @@ export default function SiteForm({ initial }: { initial?: Site }) {
       }
       router.push('/admin/sites');
       router.refresh();
-    } catch (e: any) {
-      setErr(e?.message || 'Failed to delete');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Failed to delete';
+      setErr(message);
     } finally {
       setLoading(false);
     }
