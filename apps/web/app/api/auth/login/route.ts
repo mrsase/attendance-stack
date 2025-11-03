@@ -9,13 +9,42 @@ const Body = z.object({
   password: z.string().min(6),
 });
 
-const COOKIE_SECURE = (() => {
+const COOKIE_SECURE_OVERRIDE = (() => {
   const fromEnv = process.env.AUTH_COOKIE_SECURE;
   if (typeof fromEnv === 'string') {
-    return fromEnv.toLowerCase() === 'true';
+    const lowered = fromEnv.toLowerCase();
+    if (lowered === 'true') return true;
+    if (lowered === 'false') return false;
   }
-  return process.env.NODE_ENV === 'production';
+  return null;
 })();
+
+const COOKIE_SECURE_DEFAULT = process.env.NODE_ENV === 'production';
+
+function isSecureRequest(req: Request) {
+  const forwardedProto = req.headers.get('x-forwarded-proto');
+  if (forwardedProto) {
+    const firstProto = forwardedProto.split(',')[0]?.trim();
+    if (firstProto) return firstProto === 'https';
+  }
+
+  const forwardedHeader = req.headers.get('forwarded');
+  if (forwardedHeader) {
+    const match = forwardedHeader.match(/proto=([^;]+)/i);
+    if (match?.[1]) {
+      const proto = match[1].split(',')[0]?.trim();
+      if (proto) return proto === 'https';
+    }
+  }
+
+  try {
+    return new URL(req.url).protocol === 'https:';
+  } catch (error) {
+    console.warn('[web][auth/login] failed to parse request URL for secure detection', error);
+  }
+
+  return COOKIE_SECURE_DEFAULT;
+}
 
 export async function POST(req: Request) {
   console.log('[web][auth/login] incoming request');
@@ -49,12 +78,14 @@ export async function POST(req: Request) {
   });
 
   // Set cookie on the response (read-only cookies() cannot be mutated)
+  const secure = COOKIE_SECURE_OVERRIDE ?? isSecureRequest(req);
+
   res.cookies.set({
     name: COOKIE_NAME,
     value: token,
     httpOnly: true,
     sameSite: 'lax',
-    secure: COOKIE_SECURE,
+    secure,
     path: '/',
     expires: expiresAt,
   });
